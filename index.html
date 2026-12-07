@@ -905,6 +905,7 @@ function bakeExtra(m,W,H){const sw=$('stage').clientWidth,sh=$('stage').clientHe
 MENU.splice(3,0,['v','⏪ Задом наперёд',()=>{closeSheet();reverse()}],['va','🗣 Голос',()=>{goTab('t1');setTimeout(()=>$('voices').scrollIntoView({block:'center'}),50)}]);
 MENU.splice(-2,0,['vp','✏️ Рисовать',()=>{closeSheet();drawMode(true)}],['vp','😂 Мем-текст',()=>{goTab('t6');setTimeout(()=>$('m1').scrollIntoView({block:'center'}),50)}]);
 </script>
+<script src="addon.js"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
 </body>
 </html>
