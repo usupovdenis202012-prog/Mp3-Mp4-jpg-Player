@@ -129,3 +129,33 @@ $('v').addEventListener('loadeddata',first);$('img').addEventListener('load',fir
 setSimple(get('simple',true));walk(document.body);
 if(!get('tour',false))tour();
 })();
+
+/* ---------- Экспорт: правильная длительность и быстрое сохранение ---------- */
+(()=>{
+let lib;const load=()=>lib||(lib=import('https://cdn.jsdelivr.net/npm/mediabunny@1.39.1/+esm').catch(e=>{lib=null;throw e}));
+/* пересобирает файл без перекодирования, где это возможно */
+async function rebuild(blob,webm,extra={}){const M=await load();
+ const input=new M.Input({source:new M.BlobSource(blob),formats:M.ALL_FORMATS});
+ const output=new M.Output({format:webm?new M.WebMOutputFormat():new M.Mp4OutputFormat({fastStart:'in-memory'}),target:new M.BufferTarget()});
+ const c=await M.Conversion.init({input,output,...extra});
+ if(!c.isValid||c.discardedTracks.some(d=>d.reason!='discarded_by_user'))throw new Error('unsupported');
+ c.onProgress=p=>{$('xb').value=p*100};await c.execute();
+ return new Blob([output.target.buffer],{type:(extra.video?.discard?'audio/':'video/')+(webm?'webm':'mp4')})}
+window.fixDuration=async blob=>{try{$('xp').textContent='Исправляю длительность…';
+  const out=await rebuild(blob,/webm/.test(blob.type));$('xp').textContent='Готово: '+(out.size/1048576).toFixed(1)+' МБ';
+  return blob.type.startsWith('audio/')?new Blob([out],{type:blob.type}):out}
+ catch(e){toast('Длительность не исправлена: нужен интернет или формат не подошёл');return blob}};
+
+const b=document.createElement('button');b.id='xfast';b.textContent='⚡ Быстро, без эффектов';
+$('xgo').parentElement.append(b);
+b.onclick=async()=>{const p=pl[idx];if(!p||isPhoto())return toast('Сначала откройте видео или музыку');if(rec||b.disabled)return;
+ const rng=$('xr').value,mode=$('xm').value;let start=0,end=v.duration;
+ if(rng=='ab'&&abA!=null){start=abA;if(abB!=null)end=abB}else if(rng=='cur')start=v.currentTime;else if(rng=='trim'){start=+$('ts').value||0;end=+$('te').value||v.duration}
+ end=Math.min(end,v.duration);if(!(end>start+.1))return toast('Неверный диапазон');
+ const extra={};if(rng!='all')extra.trim={start,end};if(mode=='a')extra.video={discard:true};if(mode=='v')extra.audio={discard:true};
+ b.disabled=true;$('xp').textContent='Сохраняю…';
+ try{const out=await rebuild(p.file,false,extra);$('xp').textContent='Готово';
+  await saveBlob(p.name.replace(/\.[^.]+$/,'')+'_fast.'+(mode=='a'?'m4a':'mp4'),out)}
+ catch(e){$('xp').textContent='Быстро не получилось. Используйте «Записать и скачать».'}
+ b.disabled=false};
+})();

@@ -510,7 +510,8 @@ $('xgo').onclick=async()=>{
  {const rt=Math.max(.25,v.playbackRate),dur=(end-start)/rt,t0=ac.currentTime;fadeG.gain.cancelScheduledValues(t0);fadeG.gain.setValueAtTime(fi?0:1,t0);if(fi)fadeG.gain.linearRampToValueAtTime(1,t0+fi);if(fo&&dur>fo){fadeG.gain.setValueAtTime(1,t0+dur-fo);fadeG.gain.linearRampToValueAtTime(0,t0+dur)}}
  let iv;const stopRec=()=>{clearInterval(iv);v.pause();if(rec&&rec.state!='inactive')rec.stop()};xstop=stopRec;
  rec.onstop=async()=>{outG.gain.value=1;fadeG.gain.cancelScheduledValues(0);fadeG.gain.value=1;v.muted=sv.mu;v.loop=sv.lp;abA=sv.ab[0];abB=sv.ab[1];
-  const blob=new Blob(chunks,{type:mime.split(';')[0]});rec=null;xstop=null;$('xgo').disabled=false;$('xb').value=100;$('xp').textContent='Готово: '+(blob.size/1048576).toFixed(1)+' МБ';
+  let blob=new Blob(chunks,{type:mime.split(';')[0]});rec=null;xstop=null;$('xgo').disabled=false;$('xb').value=100;$('xp').textContent='Готово: '+(blob.size/1048576).toFixed(1)+' МБ';
+  if(window.fixDuration)blob=await fixDuration(blob);
   await saveBlob((pl[idx]?pl[idx].name.replace(/\.[^.]+$/,''):'video')+'_mega.'+ext,blob)};
  rec.start(500);$('xgo').disabled=true;
  iv=setInterval(()=>{const cur=v.currentTime,rt=v.playbackRate||1,elR=(cur-start)/rt,remR=(end-cur)/rt;if(mode!='a'){renderFrame(q);let a=0;if(fi&&elR<fi)a=1-elR/fi;if(fo&&remR<fo)a=Math.max(a,1-remR/fo);if(a>0){m.globalAlpha=Math.min(1,a);m.fillStyle='#000';m.fillRect(0,0,mc.width,mc.height);m.globalAlpha=1}}$('xb').value=Math.min(100,(cur-start)/Math.max(.1,end-start)*100);$('xp').textContent='Запись… '+fmt(Math.max(0,cur-start));if(cur>=end-.05||v.ended)stopRec()},Math.round(1000/fps));
