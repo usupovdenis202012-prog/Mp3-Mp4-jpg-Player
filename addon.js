@@ -180,6 +180,69 @@ sh.id='xshare';$('xgo').parentElement.append(sh);hintBtn('xshare')&&sh.after(hin
 /* ---------- Статистика ---------- */
 setInterval(()=>{if(!v.paused)put('sec',get('sec',0)+5)},5000);
 statsText=()=>tr('Прослушано всего: ','Total played: ','Прослухано всього: ')+Math.round(get('sec',0)/60)+tr(' мин',' min',' хв');
+
+/* ---------- Плейлисты: поиск, сортировка, сохранение ---------- */
+const r2=(ru,en)=>tr(ru,en,ru); /* украинский пока показывает русский */
+const favs=new Set(get('fav',[])),fkey=p=>p.name+'|'+p.file.size,fmt=b=>b>=1048576?(b/1048576).toFixed(1)+' МБ':Math.round(b/1024)+' КБ';
+let q='',onlyFav=false;
+window.renderList=()=>{const L=$('list');L.innerHTML='';let n=0;
+ pl.forEach((p,i)=>{if(q&&!p.name.toLowerCase().includes(q)||onlyFav&&!favs.has(fkey(p)))return;n++;
+  const d=el('div',(favs.has(fkey(p))?'★ ':'')+(i+1)+'. '+p.name),m=el('small',' · '+fmt(p.file.size)+' · '+new Date(p.file.lastModified).toLocaleDateString());
+  m.style.opacity=.6;d.append(m);if(i==idx)d.className='on';d.onclick=()=>load(i);L.append(d)});
+ if(!n)L.innerHTML='<span class="hint">'+(pl.length?r2('Ничего не найдено','Nothing found'):r2('Пусто. Нажмите «Файлы»','Empty. Tap “Files”'))+'</span>'};
+const K={n:(a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}),d:(a,b)=>b.file.lastModified-a.file.lastModified,s:(a,b)=>b.file.size-a.file.size,t:(a,b)=>a.kind.localeCompare(b.kind)||K.n(a,b)};
+const tb=el('div'),qi=el('input'),so=el('select');tb.className='row';qi.type='search';qi.placeholder=r2('🔍 Поиск','🔍 Search');qi.oninput=()=>{q=qi.value.trim().toLowerCase();renderList()};
+[['',r2('↕ Сортировка','↕ Sort')],['n','А → Я'],['N','Я → А'],['d',r2('Сначала новые','Newest first')],['D',r2('Сначала старые','Oldest first')],['s',r2('Сначала большие','Largest first')],['S',r2('Сначала маленькие','Smallest first')],['t',r2('По типу','By type')],['r',r2('Вперемешку','Shuffle')],['v',r2('Наоборот','Reverse')]].forEach(([k,t])=>so.add(new Option(t,k)));
+so.onchange=()=>{const c=so.value;so.value='';if(!c||!pl.length)return;const cur=pl[idx];
+ if(c=='r')for(let i=pl.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[pl[i],pl[j]]=[pl[j],pl[i]]}
+ else if(c=='v')pl.reverse();else{const f=K[c.toLowerCase()];pl.sort(c==c.toLowerCase()?f:(a,b)=>f(b,a))}
+ idx=cur?pl.indexOf(cur):-1;renderList()};
+const db=()=>new Promise((ok,no)=>{const r=indexedDB.open('megaX',1);r.onupgradeneeded=()=>r.result.createObjectStore('pls');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const tx=async(m,f)=>{const d=await db();return new Promise((ok,no)=>{const t=d.transaction('pls',m),r=f(t.objectStore('pls'));t.oncomplete=()=>ok(r&&r.result);t.onerror=t.onabort=()=>no(t.error)})};
+const savePl=()=>{if(!pl.length)return toast(r2('Плейлист пуст','Playlist is empty'));open(r2('Сохранить плейлист','Save playlist'));
+ const n=el('input');n.type='text';n.placeholder=r2('Название','Name');n.value=get('lastpl','');
+ line(n,el('button',r2('Сохранить','Save'),async()=>{const name=n.value.trim();if(!name)return n.focus();put('lastpl',name);navigator.storage?.persist?.();
+  try{await tx('readwrite',s=>s.put({name,saved:Date.now(),size:pl.reduce((a,p)=>a+p.file.size,0),items:pl.map(p=>({name:p.name,type:p.file.type,lastModified:p.file.lastModified,blob:p.file}))},name));close();toast(r2('Сохранено: ','Saved: ')+name)}
+  catch(e){toast(r2('Не хватило места или запрещено браузером','Not enough space or blocked by the browser'))}}),el('button',r2('Отмена','Cancel'),close));
+ line(el('p',r2('Файлы копируются в память браузера, поэтому плейлист займёт столько же места, сколько файлы.','Files are copied into browser storage, so the playlist takes as much space as the files.')))};
+const listPl=async()=>{open(r2('Мои плейлисты','My playlists'));let all=[];try{all=await tx('readonly',s=>s.getAll())}catch(e){}
+ if(!all.length)line(el('p',r2('Пока нет сохранённых.','Nothing saved yet.')));
+ all.forEach(p=>{const mk=rep=>async()=>{const fs=p.items.map(i=>new File([i.blob],i.name,{type:i.type,lastModified:i.lastModified}));if(rep)$('clr').onclick();addFiles(fs);close()};
+  line(el('div',`${p.name} · ${p.items.length} · ${fmt(p.size)}`));line(el('button',r2('▶ Заменить','▶ Replace'),mk(true)),el('button',r2('＋ Добавить','＋ Add'),mk(false)),
+  el('button','🗑',e=>{const b=e.target;if(b.textContent=='🗑')return b.textContent='🗑 ?';tx('readwrite',s=>s.delete(p.name)).then(listPl)}))});
+ line(el('button',r2('Закрыть','Close'),close))};
+tb.append(qi,so,el('button','★',()=>{onlyFav=!onlyFav;renderList()}),el('button','💾',savePl),el('button','📚',listPl));$('list').before(tb);renderList();
+
+/* ---------- Вкладка «Музыка» ---------- */
+dict.set('Музыка',['Музыка','Music','Музика']);
+const nb=el('button');nb.dataset.t='t7';nb.innerHTML='<i>🎵</i>Музыка';document.querySelector('nav.tabs').append(nb);
+nb.onclick=()=>{document.querySelectorAll('[data-t]').forEach(x=>x.classList.toggle('on',x==nb));document.querySelectorAll('.pn').forEach(p=>p.classList.toggle('show',p.id=='t7'))};
+const P7=el('div');P7.id='t7';P7.className='pn';$('t4').after(P7);
+const sect=t=>P7.append(el('h3',t)),rowOf=(...b)=>{const d=el('div');d.className='row';d.append(...b);P7.append(d);return d},bt=(t,f)=>el('button',t,f);
+const sb2={...base,keep:true};
+sect(r2('Сейчас играет','Now playing'));const info=el('div');info.className='hint';P7.append(info);
+const upd=()=>{const p=pl[idx];if(!p)return info.textContent='—';const d=v.duration,kb=d>0&&isFinite(d)?Math.round(p.file.size*8/d/1000):0;
+ info.textContent=[p.name,fmt(p.file.size),p.file.type||p.kind,kb?kb+' kbps':'',d>0&&isFinite(d)?Math.floor(d/60)+':'+String(Math.floor(d%60)).padStart(2,'0'):'',new Date(p.file.lastModified).toLocaleDateString()].filter(Boolean).join(' · ')};
+['loadedmetadata','durationchange'].forEach(t=>v.addEventListener(t,upd));
+const favB=bt('☆',()=>{const p=pl[idx];if(!p)return;const k=fkey(p);favs.has(k)?favs.delete(k):favs.add(k);put('fav',[...favs]);renderList();favB.textContent=favs.has(k)?'★':'☆'});
+v.addEventListener('loadedmetadata',()=>{const p=pl[idx];favB.textContent=p&&favs.has(fkey(p))?'★':'☆'});
+rowOf(favB,bt(r2('🎲 Случайный','🎲 Random'),()=>{if(pl.length)load(Math.random()*pl.length|0)}),bt(r2('⏮ В начало','⏮ Restart'),()=>{v.currentTime=0}),
+ bt(r2('📋 Название','📋 Copy name'),()=>{const p=pl[idx];if(p)navigator.clipboard?.writeText(p.name).then(()=>toast(r2('Скопировано','Copied')))}));
+sect(r2('Эквалайзер по жанрам','Genre equalizer'));
+const EQ=[[r2('Плоский','Flat'),[0,0,0,0,0,0,0,0,0,0]],['🎸 Рок',[5,4,2,-1,-2,-1,2,4,5,5]],['🎤 Поп',[-1,1,3,4,3,0,-1,-1,1,2]],['🎷 Джаз',[3,2,1,2,-1,-1,0,1,2,3]],['🎻 Классика',[4,3,2,2,-1,-1,0,2,3,4]],
+ ['🎹 Электро',[6,5,2,0,-2,2,1,2,5,6]],['🎧 Хип-хоп',[6,5,2,3,-1,-1,2,0,2,3]],['🗣 Вокал',[-2,-2,-1,1,3,4,3,1,0,-1]],['🔊 Бас',[8,7,5,2,0,0,0,0,0,0]],['✨ Высокие',[0,0,0,0,0,1,3,5,7,8]]];
+const eqR=rowOf(...EQ.map(([n,a])=>bt(n,()=>{initAudio();eqI.forEach((e,i)=>{setAny(e,a[i]);e.dispatchEvent(new Event('input'))});toast(n)})));
+sect(r2('Звуковые стили','Sound styles'));
+const ST=[['⚡ Nightcore',{spd:1.25,keep:false}],['🌧 Slowed + Reverb',{spd:.85,keep:false,rev:45,bass:4}],['📻 Lo-fi',{lp:4500,hp:140,treb:-4,bass:3,rev:10}],['☎ Телефон',{hp:400,lp:3400,mono:true}],
+ ['🌊 Под водой',{lp:700,rev:25}],['🏛 Зал',{rev:60,echo:10}],['🪩 Дискотека',{bass:10,treb:3,boost:true,lim:true}],['⛰ Пещера',{rev:70,echo:45}],[r2('↺ Без стиля','↺ No style'),{}]];
+rowOf(...ST.map(([n,o])=>bt(n,()=>{apply({...sb2,...o});toast(n)})));
+sect(r2('Таймеры','Timers'));let stopN=0;const sst=el('span');sst.className='hint';
+const setN=n=>{stopN=n;sst.textContent=n?r2('Остановлюсь через треков: ','Tracks until stop: ')+n:''};
+rowOf(...[1,3,5,10].map(n=>bt(r2('Стоп через ','Stop after ')+n,()=>setN(n))),bt(r2('Отмена','Off'),()=>setN(0)),sst);
+v.addEventListener('ended',()=>{if(stopN>0){setN(stopN-1);if(!stopN){setTimeout(()=>v.pause(),0);toast(r2('Остановлено','Stopped'))}}});
+rowOf(bt(r2('😴 Режим сна','😴 Sleep mode'),()=>{apply({...sb2,bass:-6,treb:-2,lim:true,lp:9000});$('sl').value='30';$('sl').dispatchEvent(new Event('change'));toast(r2('Тише, без шипения, выключится через 30 мин','Quieter, softer highs, stops in 30 min'))}));
+sect(r2('Инструменты','Tools'));let taps=[];const bpm=bt(r2('🥁 Тап-темп: —','🥁 Tap tempo: —'),()=>{const n=Date.now();if(taps.length&&n-taps.at(-1)>2500)taps=[];taps.push(n);
+ if(taps.length>1)bpm.textContent='🥁 '+Math.round(60000/((taps.at(-1)-taps[0])/(taps.length-1)))+' BPM'});rowOf(bpm);
 })();
 
 /* ---------- Экспорт: правильная длительность и быстрое сохранение ---------- */
