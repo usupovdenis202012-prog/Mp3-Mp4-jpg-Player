@@ -59,7 +59,7 @@ new MutationObserver(m=>m.forEach(x=>x.type=='characterData'?node(x.target):x.ad
 const touch=matchMedia('(pointer:coarse)').matches; /* телефон или планшет */
 
 /* ---------- Стили ---------- */
-const css=el('style',`.xs{min-width:34px;min-height:30px;padding:0 6px;margin-left:3px;font-size:14px}.simple nav [data-t=t2],.simple nav [data-t=t3],.simple nav [data-t=t6],.simple nav [data-t=t4]{display:none}
+const css=el('style',`.xs{min-width:30px;min-height:26px;padding:0 6px;margin:0;font-size:13px}.xr{display:flex;gap:3px;justify-content:flex-end;margin:-2px 0 3px}.noh .xh{display:none}.nok .xk{display:none}.noh.nok .xr{display:none}.simple nav [data-t=t2],.simple nav [data-t=t3],.simple nav [data-t=t6],.simple nav [data-t=t4]{display:none}
 .xbox{position:fixed;left:12px;right:12px;bottom:80px;max-width:440px;max-height:75vh;overflow:auto;margin:auto;z-index:9999;background:#1c1b22;color:#fff;border:2px solid #8f7bff;border-radius:14px;padding:16px}
 .xbox.up{bottom:auto;top:12px}.xbox button,.xbox select,.xbox input{margin:4px 4px 0 0}.xbox{bottom:calc(80px + env(safe-area-inset-bottom,0px))}.xbox.up{bottom:auto;top:calc(12px + env(safe-area-inset-top,0px))}
 .xbox button,.xbox select,.xbox input{min-height:44px;font-size:16px}
@@ -95,12 +95,22 @@ let cfgs=get('cfgs',{}),auto=get('auto','');
 const save=()=>{if(!put('cfgs',cfgs))toast(tr('Не удалось сохранить','Could not save','Не вдалося зберегти'))};
 
 /* ---------- Окно помощи ---------- */
-function panel(){open(tr('Помощь и настройки','Help and settings','Допомога та налаштування'));
+function panel(){open(tr('Настройки','Settings','Налаштування'));
  const sel=el('select');['Русский','English','Українська'].forEach((n,i)=>sel.add(new Option(n,LANG[i])));sel.value=lang;
  sel.onchange=()=>{lang=sel.value;put('lang',lang);walk(document.body);panel()};line(sel);
- const s=document.body.classList.contains('simple');
- line(el('button',s?tr('Показать все вкладки','Show all tabs','Показати всі вкладки'):tr('Простой режим','Simple mode','Простий режим'),()=>{setSimple(!s);panel()}),
-  el('button',tr('Обучение','Tutorial','Навчання'),()=>tour()),
+ /* размер интерфейса: любое число 30–300 */
+ const ui=get('ui',100),num=el('input');num.type='text';num.inputMode='numeric';num.value=ui;num.size=4;
+ const setUi=n=>{n=Math.max(30,Math.min(300,Math.round(+n)||100));put('ui',n);applyOpts();panel()};
+ num.onchange=()=>setUi(num.value);
+ line(el('span',tr('Размер интерфейса, %: ','Interface size, %: ','Розмір інтерфейсу, %: ')),el('button','−',()=>setUi(ui-5)),num,el('button','+',()=>setUi(ui+5)),el('button','⟲',()=>setUi(100)));
+ const tog=(k,d,t,f)=>{const c=el('input');c.type='checkbox';c.checked=get(k,d);c.onchange=()=>{put(k,c.checked);if(f)f(c.checked);applyOpts()};const l=el('label');l.append(c,' '+t);line(l)};
+ tog('hint',true,tr('Кнопки ? с подсказками','? help buttons','Кнопки ? з підказками'));
+ tog('sbtn',true,tr('Кнопки − + ⟲ у ползунков','− + ⟲ slider buttons','Кнопки − + ⟲ біля повзунків'));
+ tog('simple',true,tr('Простой режим (меньше вкладок)','Simple mode (fewer tabs)','Простий режим (менше вкладок)'),setSimple);
+ tog('asave',false,tr('Помнить последние настройки','Remember last settings','Пам’ятати останні налаштування'));
+ tog('vwarn',true,tr('Предупреждать о большой громкости','Warn about high volume','Попереджати про велику гучність'));
+ tog('vib',false,tr('Вибрация при нажатии','Vibrate on tap','Вібрація при натисканні'));
+ line(el('button',tr('Обучение','Tutorial','Навчання'),()=>tour()),
   ...(touch?[]:[el('button',tr('Открыть папку','Open folder','Відкрити папку'),()=>{const f=el('input');f.type='file';f.webkitdirectory=true;f.onchange=()=>addFiles(f.files);f.click()})]));
  line(el('p',tr('Конфиги (звук, цвет, эффекты). ★ включается сам.','Configs (sound, color, effects). ★ loads automatically.','Конфіги (звук, колір, ефекти). ★ вмикається сам.')));
  const name=el('input');name.type='text';name.placeholder=tr('Название конфига','Config name','Назва конфігу');
@@ -112,9 +122,17 @@ function panel(){open(tr('Помощь и настройки','Help and settings
   el('button',tr('Импорт','Import','Імпорт'),()=>{const f=el('input');f.type='file';f.accept='.json';f.onchange=async()=>{try{const o=JSON.parse(await f.files[0].text());
    if(!o||Array.isArray(o)||!Object.values(o).every(x=>x&&typeof x=='object'))throw 0;Object.assign(cfgs,o);save();panel()}catch(e){toast(tr('Это не файл конфигов','Not a config file','Це не файл конфігів'))}};f.click()}));
  if(!touch)line(el('p',tr('Клавиши: пробел, ← →, ↑ ↓ громкость, M звук, F экран, N / P следующий / прошлый. Ctrl+V вставляет файл.','Keys: Space, ← →, ↑ ↓ volume, M mute, F fullscreen, N / P next / previous. Ctrl+V pastes a file.','Клавіші: пробіл, ← →, ↑ ↓ гучність, M звук, F екран, N / P наступний / попередній. Ctrl+V вставляє файл.')));
- line(el('p',statsText()));line(el('button',tr('Закрыть','Close','Закрити'),close))}
+ line(el('p',statsText()));
+ line(el('button',tr('Сбросить все мои настройки','Reset all my settings','Скинути всі мої налаштування'),e=>{const b=e.target;if(!b.w){b.w=1;return b.textContent+=' ?'}
+  Object.keys(localStorage).filter(k=>k.startsWith('mega_x_')).forEach(k=>localStorage.removeItem(k));location.reload()}),
+  el('button',tr('Закрыть','Close','Закрити'),close))}
 
-const help=el('button','❔',panel);help.id='xhelp';document.querySelector('.top .row').append(help);
+function applyOpts(){const c=document.body.classList;c.toggle('noh',!get('hint',true));c.toggle('nok',!get('sbtn',true));document.body.style.zoom=get('ui',100)/100}
+applyOpts();
+document.addEventListener('click',e=>{if(get('vib',false)&&e.target.closest('button'))navigator.vibrate?.(8)});
+let tm;const keep=()=>{clearTimeout(tm);tm=setTimeout(()=>{if(get('asave',false))put('last',snap())},600)};['input','change'].forEach(t=>document.addEventListener(t,keep));
+
+const help=el('button','⚙',panel);help.id='xhelp';document.querySelector('.top .row').append(help);
 
 /* ---------- Клавиши и вставка ---------- */
 addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
@@ -124,20 +142,21 @@ addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||/INPUT|SELECT|
 addEventListener('paste',e=>{if(e.clipboardData.files.length)addFiles(e.clipboardData.files)});
 
 /* ---------- Запуск ---------- */
-let applied=false;const first=()=>{if(!applied&&cfgs[auto]){applied=true;apply(cfgs[auto])}};
+let applied=false;const first=()=>{if(applied)return;applied=true;const o=cfgs[auto]||(get('asave',false)&&get('last',null));if(o)apply(o)};
 $('v').addEventListener('loadeddata',first);$('img').addEventListener('load',first);
 setSimple(get('simple',true));walk(document.body);
 if(!get('tour',false))tour();
 /* ---------- Подсказки ? ---------- */
 const H={anim:'Фон за плеером двигается в такт звуку. Выключи, если телефон греется.',boost:'Сжимает громкие и тихие места к одному уровню и добавляет громкости. Звук плотнее и громче. Включай для тихих записей.',bk:'Насколько сильно работает бустер. Больше значит громче, но выше риск хрипа.',keep:'При смене скорости голос не становится ниже или выше, как у «бурундука».',lim:'Не даёт звуку превышать предел, чтобы не хрипело. Взамен становится немного тише.',mono:'Складывает левый и правый каналы в один. Нужно, если в наушнике играет только одна сторона.',kar:'Убирает то, что звучит ровно по центру, обычно голос. Работает лучше на музыке, чем на речи.',d8:'Звук плавно кружит вокруг головы. Слушай только в наушниках.',xq:'Звук во время записи экспорта не играет в динамик, но в файл попадает. Удобно, если рядом люди.',hv:'Картинка прячется, остаётся только звук. Экономит заряд.',auto:'Когда трек закончился, сам включается следующий.',fade:'Звук в начале нарастает плавно, без резкого «удара».',bass:'Усиливает или убирает низкие частоты. 0 значит как в оригинале.',treb:'Усиливает или убирает высокие частоты: ясность, шипение. 0 значит как в оригинале.',pan:'Куда смещён звук: влево, в центр или вправо. 0 значит по центру.',spd:'Скорость воспроизведения. 1 значит обычная, 2 значит вдвое быстрее.',tone:'Меняет высоту звука в полутонах, не меняя скорость. Для подгонки песни под свой голос.',hp:'Отрезает низкие частоты ниже выбранной. Убирает гул и бубнёж. 20 значит ничего не режется.',lp:'Отрезает высокие частоты выше выбранной. Убирает шипение. 20000 значит ничего не режется.',adl:'Задерживает звук в миллисекундах. Нужно, если звук опережает картинку, например в Bluetooth-наушниках.',rev:'Эффект большого зала, звук как будто в просторном помещении.',echo:'Повтор звука, как в горах. Больше значит сильнее и дольше.',vol:'Громкость от 0 до 1000%. Всё выше 100% усиливает программно, береги слух и динамик.',vg:'Затемняет края картинки.',zm:'Приближает картинку. 100 значит без изменений.',wz:'Размер мем-текста на картинке.',dsz:'Толщина кисти для рисования поверх видео.',msz:'Размер украшений на видео.',ti:'Насколько сильно цветной оттенок ложится поверх картинки.',qr:'Своё число для качества картинки. Меньше значит быстрее и легче.',stop:'Останавливает и возвращает в начало.',loop:'Повторять один и тот же файл по кругу.',shuf:'Следующие файлы выбираются в случайном порядке.',vz:'Показывает волны звука вместо картинки или поверх неё.',mute:'Выключает звук. Настройки остаются.',pip:'Видео в маленьком окне поверх других приложений. Работает не везде.',pin:'Закрепляет видео сверху экрана, пока листаешь вкладки.',fs:'Видео на весь экран.',rnd:'Случайный стиль картинки. Не понравился, жми ещё раз.',calm:'Возвращает все настройки к начальным.',ereset:'Сбрасывает эффект на картинке.',vreset:'Сбрасывает настройки картинки.',flip:'Отражает картинку слева направо.',rot:'Поворачивает картинку на 90°.',fit:'Вписать значит видно всё, с полосами. Заполнить значит без полос, но края обрезаются.',cmp:'Пока держишь палец, видно картинку без эффектов. Отпустил, снова с эффектами.',auto2:'Сам подбирает яркость и контраст. Одно касание.',phsave:'Сохраняет фото с текущими эффектами.',tsb:'Ставит начало обрезки на текущий момент видео.',teb:'Ставит конец обрезки на текущий момент видео.',tlb:'Подбирает скорость так, чтобы выбранный отрезок шёл ровно заданное время.',xgo:'Записывает видео или звук с эффектами и скачивает. Идёт в реальном времени: 3 минуты видео значит 3 минуты ожидания.',xfast:'Быстро режет или вытаскивает звук без эффектов, по сути копированием, за секунды. Эффекты и скорость не учитываются.',xshare:'Отправляет последний экспорт, а если его нет, исходный файл, через «Поделиться»: в мессенджер, по почте и т.д.',xst:'Останавливает запись раньше времени и сохраняет то, что успело записаться.',orig:'Скачивает исходный файл без изменений.',snap:'Сохраняет текущий кадр видео как PNG-картинку.',ma:'Ставит точку A: начало повторяемого отрезка.',mb:'Ставит точку B: конец. Между A и B видео крутится по кругу.',mc:'Сбрасывает точки A и B.',sd1:'Если субтитры опаздывают, сдвигает их на полсекунды назад.',sd2:'Если субтитры спешат, сдвигает их на полсекунды вперёд.',fb:'Шаг назад на один кадр.',ff:'Шаг вперёд на один кадр.',gtb:'Переходит к времени, которое ты ввёл.',bm:'Запоминает текущее место, потом можно вернуться одним нажатием.',svs:'Запоминает все настройки звука и картинки. В «Помощи» можно сохранять несколько конфигов с названиями.',lds:'Загружает настройки, сохранённые кнопкой слева.',clr:'Очищает список файлов.',dundo:'Отменяет последний нарисованный штрих.',dclr:'Стирает всё нарисованное.',ddone:'Закончить рисование.',phrot:'Поворачивает фото на 90°.',phflip:'Отражает фото.',qb:'Меняет качество показа. Меньше значит легче для слабого телефона.'};
-const hintBtn=id=>{const b=el('button','?',()=>{open(H[id].split('.')[0].slice(0,0)||(($(id).closest('.ctl,.chk')||$(id)).textContent||'').replace(/[?−+⟲]/g,'').trim().slice(0,60));line(el('p',H[id]));line(el('button',tr('Закрыть','Close','Закрити'),close))});b.className='xs';return b};
-Object.keys(H).forEach(id=>{const e=$(id);if(!e)return;const a=e.closest('.ctl,.chk');a?a.append(hintBtn(id)):e.after(hintBtn(id))});
+const hintBtn=id=>{const b=el('button','?',()=>{open(H[id].split('.')[0].slice(0,0)||(($(id).closest('.ctl,.chk')||$(id)).textContent||'').replace(/[?−+⟲]/g,'').trim().slice(0,60));line(el('p',H[id]));line(el('button',tr('Закрыть','Close','Закрити'),close))});b.className='xs xh';return b};
+const rowFor=e=>{const a=e.closest('.ctl')||(e.classList.contains('chk')?e:e.parentElement);let r=a.nextElementSibling;if(!r||!r.classList.contains('xr')){r=el('div');r.className='xr';a.after(r)}return r};
+Object.keys(H).forEach(id=>{const e=$(id);if(!e)return;(e.closest('.chk')||e.type=='range')?rowFor(e.closest('.chk')||e).append(hintBtn(id)):e.after(hintBtn(id))});
 
 /* ---------- Кнопки −1 +1 Норма у ползунков ---------- */
 document.querySelectorAll('input[type=range]').forEach(e=>{if(e.id=='seek')return;
  const go=v=>{const lo=+e.min,hi=+e.max,n=Math.max(lo,Math.min(hi,+v.toFixed(3)));setAny(e,n);e.dispatchEvent(new Event('input'))},st=+e.step||1;
- const mk=(t,f)=>{const b=el('button',t,f);b.className='xs';return b};
- e.after(mk('⟲',()=>go(+e.defaultValue)),mk('+',()=>go(+e.value+st)),mk('−',()=>go(+e.value-st)))});
+ const mk=(t,f)=>{const b=el('button',t,f);b.className='xs xk';return b};
+ rowFor(e).prepend(mk('−',()=>go(+e.value-st)),mk('+',()=>go(+e.value+st)),mk('⟲',()=>go(+e.defaultValue)))});
 
 window._hint=hintBtn;
 /* ---------- Быстрые пресеты, перемотка, скорость ---------- */
@@ -150,7 +169,7 @@ const bar=el('div');bar.className='row';P.forEach(([n,o])=>bar.append(el('button
 $('boost').closest('.chk').before(bar);
 const sk=el('div');sk.className='row';[-30,-10,10,30].forEach(d=>sk.append(el('button',(d>0?'+':'−')+Math.abs(d)+tr('с','s','с'),()=>{v.currentTime=Math.max(0,Math.min(v.duration||0,v.currentTime+d))})));
 document.querySelector('.transport').after(sk);
-$('vol').addEventListener('input',()=>{if(+$('vol').value>300&&!$('vol').w){$('vol').w=1;toast(tr('Громко! Береги слух и динамик','Loud! Protect your ears and speaker','Гучно! Бережи слух і динамік'))}});
+$('vol').addEventListener('input',()=>{if(get('vwarn',true)&&+$('vol').value>300&&!$('vol').w){$('vol').w=1;toast(tr('Громко! Береги слух и динамик','Loud! Protect your ears and speaker','Гучно! Бережи слух і динамік'))}});
 
 /* ---------- Поделиться ---------- */
 let last=null;const sb=window.saveBlob;window.saveBlob=(n,b)=>{last=new File([b],n,{type:b.type});return sb(n,b)};
